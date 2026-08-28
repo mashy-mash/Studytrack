@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyTrack — WAEC topic planner</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --bg-soft: #171e26;
+      --card: #1c252f;
+      --line: #2a3542;
+      --text: #e8eef4;
+      --muted: #93a4b5;
+      --accent: #3dd68c;
+      --accent-dim: #1f6b48;
+      --danger: #ef6b6b;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(61, 214, 140, 0.12), transparent 50%),
+        radial-gradient(900px 400px at 100% 0%, rgba(91, 159, 214, 0.10), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 18px 64px; }
+    header.app-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; margin-bottom: 22px;
+    }
+    .brand h1 { font-size: 1.7rem; letter-spacing: -0.03em; }
+    .brand p { color: var(--muted); font-size: 0.95rem; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .btn {
+      border: 0; cursor: pointer; font: inherit; border-radius: 10px;
+      padding: 9px 12px; color: var(--text); background: var(--bg-soft);
+      border: 1px solid var(--line);
+    }
+    button.primary { background: var(--accent); color: #082015; border-color: transparent; font-weight: 700; }
+    button.ghost.danger { color: var(--danger); }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    .stat {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px 16px; box-shadow: var(--shadow);
+    }
+    .stat .label { color: var(--muted); font-size: 0.8rem; }
+    .stat .value { font-size: 1.45rem; font-weight: 700; }
+    .layout { display: grid; grid-template-columns: 1.4fr 0.9fr; gap: 16px; }
+    .panel {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 16px; box-shadow: var(--shadow);
+    }
+    .panel h2 { font-size: 1.05rem; margin-bottom: 12px; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    input[type="text"], input[type="number"] {
+      flex: 1; background: var(--bg); border: 1px solid var(--line); color: var(--text);
+      border-radius: 10px; padding: 10px 12px; font: inherit;
+    }
+    .subject {
+      border: 1px solid var(--line); background: var(--bg-soft); border-radius: 14px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .subject.active { border-color: var(--accent-dim); }
+    .subject-top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .subject-top h3 { font-size: 1rem; }
+    .pct { color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+    .bar { height: 8px; background: #0d1217; border-radius: 99px; overflow: hidden; margin: 8px 0 10px; }
+    .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #2db876, #7af0b2); }
+    .topics { display: grid; gap: 6px; }
+    .topic { display: flex; align-items: flex-start; gap: 8px; color: var(--muted); font-size: 0.92rem; }
+    .topic input { margin-top: 4px; }
+    .topic.done span { text-decoration: line-through; opacity: 0.7; }
+    .tiny { display: flex; gap: 6px; margin-top: 8px; }
+    .tiny button { padding: 6px 8px; font-size: 0.8rem; }
+    .timer-display { font-size: 3rem; font-weight: 700; text-align: center; letter-spacing: 0.04em; margin: 8px 0 14px; }
+    .timer-controls { display: flex; gap: 8px; justify-content: center; margin-bottom: 10px; }
+    .hint { color: var(--muted); font-size: 0.85rem; }
+    footer { margin-top: 22px; color: var(--muted); font-size: 0.85rem; }
+    @media (max-width: 800px) {
+      .layout, .stats, header.app-header { grid-template-columns: 1fr; display: grid; }
+      .timer-display { font-size: 2.4rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="app-header">
+      <div class="brand">
+        <h1>StudyTrack</h1>
+        <p>Tick syllabus topics. Watch your progress. Sit down and study.</p>
+      </div>
+      <div class="header-actions">
+        <button id="exportBtn" type="button">Export backup</button>
+        <label class="btn">Import
+          <input id="importFile" type="file" accept="application/json" hidden />
+        </label>
+        <button id="resetBtn" class="ghost danger" type="button">Reset starter list</button>
+      </div>
+    </header>
+    <section class="stats">
+      <div class="stat"><div class="label">Subjects</div><div class="value" id="statSubjects">0</div></div>
+      <div class="stat"><div class="label">Topics</div><div class="value" id="statTopics">0</div></div>
+      <div class="stat"><div class="label">Completed</div><div class="value" id="statDone">0%</div></div>
+    </section>
+    <main class="layout">
+      <section class="panel">
+        <h2>Your subjects</h2>
+        <div class="row">
+          <input id="subjectName" type="text" placeholder="Add a subject, e.g. Chemistry" />
+          <button id="addSubject" class="primary" type="button">Add subject</button>
+        </div>
+        <div class="row">
+          <input id="topicName" type="text" placeholder="Add a topic to the selected subject" />
+          <button id="addTopic" type="button">Add topic</button>
+        </div>
+        <div id="subjectList"></div>
+      </section>
+      <aside class="panel">
+        <h2>Study timer</h2>
+        <div class="timer-display" id="time">25:00</div>
+        <div class="row">
+          <input id="minutesInput" type="number" min="1" max="180" value="25" />
+        </div>
+        <div class="timer-controls">
+          <button id="startTimer" class="primary" type="button">Start</button>
+          <button id="pauseTimer" type="button">Pause</button>
+          <button id="resetTimer" type="button">Reset</button>
+        </div>
+        <p class="hint">Set minutes, press Start, and stay on one topic until the alarm.</p>
+      </aside>
+    </main>
+    <footer>
+      Built by Mashy — a student project for WAEC / WASSCE private candidates.
+      Further Mathematics starts with 21 syllabus topics. Add your other subjects yourself.
+    </footer>
+  </div>
+  <script>
+    const STORAGE_KEY = "studytrack-v1";
+    const FURTHER_MATHS_TOPICS = [
+      "Sets","Surds","Binary operations","Logical reasoning","Functions",
+      "Polynomial functions","Rational functions","Indices and logarithmic functions",
+      "Permutations and combinations","Binomial theorem","Sequences and series",
+      "Matrices and linear transformation","Trigonometry","Coordinate geometry",
+      "Differentiation","Integration","Statistics","Probability","Vectors","Statics","Dynamics"
+    ];
+    function uid() { return Math.random().toString(36).slice(2, 9); }
+    function defaultData() {
+      return {
+        subjects: [{
+          id: uid(),
+          name: "Further Mathematics",
+          topics: FURTHER_MATHS_TOPICS.map((name) => ({ id: uid(), name, done: false }))
+        }]
+      };
+    }
+    function canStore() {
+      try {
+        localStorage.setItem("studytrack-test", "1");
+        localStorage.removeItem("studytrack-test");
+        return true;
+      } catch (e) { return false; }
+    }
+    const persistOk = canStore();
+    function load() {
+      if (!persistOk) return defaultData();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultData();
+        const parsed = JSON.parse(raw);
+        if (!parsed.subjects) return defaultData();
+        return parsed;
+      } catch (e) { return defaultData(); }
+    }
+    function save(data) {
+      if (!persistOk) return;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+    let state = load();
+    let selectedId = state.subjects[0] ? state.subjects[0].id : null;
+    const els = {
+      subjectList: document.getElementById("subjectList"),
+      subjectName: document.getElementById("subjectName"),
+      topicName: document.getElementById("topicName"),
+      addSubject: document.getElementById("addSubject"),
+      addTopic: document.getElementById("addTopic"),
+      statSubjects: document.getElementById("statSubjects"),
+      statTopics: document.getElementById("statTopics"),
+      statDone: document.getElementById("statDone"),
+      exportBtn: document.getElementById("exportBtn"),
+      importFile: document.getElementById("importFile"),
+      resetBtn: document.getElementById("resetBtn"),
+      time: document.getElementById("time"),
+      startTimer: document.getElementById("startTimer"),
+      pauseTimer: document.getElementById("pauseTimer"),
+      resetTimer: document.getElementById("resetTimer"),
+      minutesInput: document.getElementById("minutesInput")
+    };
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function percent(subject) {
+      if (!subject.topics.length) return 0;
+      return Math.round((subject.topics.filter(function(t){return t.done;}).length / subject.topics.length) * 100);
+    }
+    function totals() {
+      var topics = [];
+      state.subjects.forEach(function(s){ topics = topics.concat(s.topics); });
+      var done = topics.filter(function(t){ return t.done; }).length;
+      return {
+        subjects: state.subjects.length,
+        topics: topics.length,
+        pct: topics.length ? Math.round((done / topics.length) * 100) : 0
+      };
+    }
+    function persist() { save(state); render(); }
+    function render() {
+      var t = totals();
+      els.statSubjects.textContent = String(t.subjects);
+      els.statTopics.textContent = String(t.topics);
+      els.statDone.textContent = t.topics ? t.pct + "%" : "0%";
+      els.subjectList.innerHTML = "";
+      if (!state.subjects.length) {
+        els.subjectList.innerHTML = '<p class="hint">No subjects yet. Add one above.</p>';
+        return;
+      }
+      state.subjects.forEach(function(subject) {
+        var wrap = document.createElement("article");
+        wrap.className = "subject" + (subject.id === selectedId ? " active" : "");
+        var pct = percent(subject);
+        var doneCount = subject.topics.filter(function(x){return x.done;}).length;
+        wrap.innerHTML =
+          '<div class="subject-top"><h3>' + escapeHtml(subject.name) + '</h3>' +
+          '<div class="pct">' + pct + '% · ' + doneCount + '/' + subject.topics.length + '</div></div>' +
+          '<div class="bar"><span style="width:' + pct + '%"></span></div>' +
+          '<div class="topics"></div>' +
+          '<div class="tiny"><button data-select type="button">Open</button>' +
+          '<button class="ghost danger" data-delete type="button">Delete subject</button></div>';
+        var topicBox = wrap.querySelector(".topics");
+        subject.topics.forEach(function(topic) {
+          var row = document.createElement("label");
+          row.className = "topic" + (topic.done ? " done" : "");
+          row.innerHTML = '<input type="checkbox"' + (topic.done ? " checked" : "") + ' />' +
+            '<span>' + escapeHtml(topic.name) + '</span>';
+          row.querySelector("input").addEventListener("change", function(e) {
+            topic.done = e.target.checked;
+            persist();
+          });
+          topicBox.appendChild(row);
+        });
+        wrap.querySelector("[data-select]").addEventListener("click", function() {
+          selectedId = subject.id;
+          render();
+        });
+        wrap.querySelector("[data-delete]").addEventListener("click", function() {
+          if (!confirm("Delete " + subject.name + "?")) return;
+          state.subjects = state.subjects.filter(function(s){ return s.id !== subject.id; });
+          if (selectedId === subject.id) selectedId = state.subjects[0] ? state.subjects[0].id : null;
+          persist();
+        });
+        els.subjectList.appendChild(wrap);
+      });
+    }
+    els.addSubject.addEventListener("click", function() {
+      var name = els.subjectName.value.trim();
+      if (!name) return;
+      var subject = { id: uid(), name: name, topics: [] };
+      state.subjects.push(subject);
+      selectedId = subject.id;
+      els.subjectName.value = "";
+      persist();
+    });
+    els.addTopic.addEventListener("click", function() {
+      var name = els.topicName.value.trim();
+      if (!name) return;
+      var subject = state.subjects.filter(function(s){ return s.id === selectedId; })[0];
+      if (!subject) {
+        subject = { id: uid(), name: "My subject", topics: [] };
+        state.subjects.push(subject);
+        selectedId = subject.id;
+      }
+      subject.topics.push({ id: uid(), name: name, done: false });
+      els.topicName.value = "";
+      persist();
+    });
+    els.exportBtn.addEventListener("click", function() {
+      var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "studytrack-backup.json";
+      a.click();
+    });
+    els.importFile.addEventListener("change", function(e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function() {
+        try {
+          var parsed = JSON.parse(reader.result);
+          if (!parsed.subjects) throw new Error("Invalid file");
+          state = parsed;
+          selectedId = state.subjects[0] ? state.subjects[0].id : null;
+          persist();
+        } catch (err) { alert("Could not import that file."); }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+    els.resetBtn.addEventListener("click", function() {
+      if (!confirm("Reset to the starter Further Mathematics list? Your ticks will be cleared.")) return;
+      if (persistOk) { try { localStorage.removeItem(STORAGE_KEY); } catch (e) {} }
+      state = defaultData();
+      selectedId = state.subjects[0].id;
+      persist();
+    });
+    var remaining = 25 * 60;
+    var ticking = null;
+    function paintTime() {
+      var m = String(Math.floor(remaining / 60));
+      var s = String(remaining % 60);
+      if (m.length < 2) m = "0" + m;
+      if (s.length < 2) s = "0" + s;
+      els.time.textContent = m + ":" + s;
+    }
+    function stopTick() { if (ticking) clearInterval(ticking); ticking = null; }
+    els.startTimer.addEventListener("click", function() {
+      if (ticking) return;
+      ticking = setInterval(function() {
+        remaining -= 1;
+        if (remaining <= 0) {
+          remaining = 0; paintTime(); stopTick();
+          alert("Time is up. Take a short break.");
+          return;
+        }
+        paintTime();
+      }, 1000);
+    });
+    els.pauseTimer.addEventListener("click", stopTick);
+    els.resetTimer.addEventListener("click", function() {
+      stopTick();
+      var mins = Number(els.minutesInput.value) || 25;
+      remaining = Math.max(1, Math.min(180, mins)) * 60;
+      paintTime();
+    });
+    paintTime();
+    render();
+  </script>
+</body>
+</html>
